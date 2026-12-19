@@ -1,0 +1,29 @@
+{
+  "name": "lexos-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "tsx --test src/domain/availability.test.ts src/domain/mentions.test.ts src/domain/messageText.test.ts src/domain/bibleCommand.test.ts src/domain/meeting.test.ts src/services/meeting.service.test.ts"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.19",
+    "dotenv": "^16.6.1",
+    "express": "^4.21.2",
+    "pino": "^9.7.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.17.2",
+    "@types/qrcode": "^1.5.5",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2"
+  }
+}
