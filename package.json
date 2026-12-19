@@ -13,7 +13,7 @@
     "test": "tsx --test src/domain/availability.test.ts src/domain/mentions.test.ts src/domain/messageText.test.ts src/domain/bibleCommand.test.ts src/domain/meeting.test.ts src/services/meeting.service.test.ts"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "^6.7.19",
+    "@whiskeysockets/baileys": "^7.2.4",
     "dotenv": "^16.6.1",
     "express": "^4.21.2",
     "pino": "^9.7.0",
