@@ -7,7 +7,10 @@ const log = createLogger('boot')
 
 const app = createApp()
 app.listen(env.port, () => {
-  log.info(`Dashboard is at http://localhost:${env.port}`)
+  const lines = ['Lexos Bot', 'Dashboard: http://localhost:' + env.port]
+  const width = Math.max(...lines.map((line) => line.length))
+  const border = '+' + '-'.repeat(width + 2) + '+'
+  console.log([border, ...lines.map((line) => '| ' + line.padEnd(width) + ' |'), border].join('\n'))
 })
 
 startWhatsApp().catch((error: unknown) => {
