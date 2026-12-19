@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { env } from '../../config/env.js'
 import { getAvailability } from '../../services/availability.service.js'
 import { writeAway } from '../../store/ownerStatus.store.js'
-import { getWhatsAppStatus, hasLoginQr, loginQrDataUrl } from '../../whatsapp/connection.js'
+import { getWhatsAppPairingCode, getWhatsAppStatus, hasLoginQr, loginQrDataUrl } from '../../whatsapp/connection.js'
 import { asyncRoute } from '../asyncRoute.js'
 
 export const statusRouter = Router()
@@ -12,6 +12,7 @@ statusRouter.get('/status', asyncRoute(async (_req, res) => {
   res.json({
     whatsapp: getWhatsAppStatus(),
     hasQr: hasLoginQr(),
+    pairingCode: getWhatsAppPairingCode(),
     ownerPhone: env.ownerPhone,
     ...availability,
   })

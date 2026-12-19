@@ -22,6 +22,7 @@ let socket: WASocket | null = null
 let generation = 0
 let status: WhatsAppStatus = 'disconnected'
 let latestQr: string | null = null
+let latestPairingCode: string | null = null
 let reconnectTimer: NodeJS.Timeout | null = null
 
 export function getWhatsAppStatus(): WhatsAppStatus {
@@ -34,6 +35,10 @@ export function getSocket(): WASocket | null {
 
 export function hasLoginQr(): boolean {
   return latestQr != null
+}
+
+export function getWhatsAppPairingCode(): string | null {
+  return latestPairingCode
 }
 
 export async function loginQrDataUrl(): Promise<string | null> {
@@ -77,6 +82,8 @@ export async function startWhatsApp(): Promise<void> {
 
   socket = sock
   status = 'disconnected'
+  latestPairingCode = null
+  let pairingRequested = false
 
   sock.ev.on('creds.update', saveCreds)
   sock.ev.on('connection.update', (update) => {
@@ -86,11 +93,30 @@ export async function startWhatsApp(): Promise<void> {
     if (qr) {
       latestQr = qr
       status = 'waiting-for-qr'
+
+      if(env.ownerPhone && !state.creds.registered) {
+        if(!latestPairingCode && !pairingRequested) {
+          pairingRequested = true 
+          sock
+            .requestPairingCode(env.ownerPhone.replace(/\D/g, ''))
+            .then((code)=>{
+              if(current !== generation) return
+              latestPairingCode = code
+              log.info('whatsapp pairing code requested', { code })
+            })
+            .catch((error: unknown)=>{
+              pairingRequested = false
+              if(current !== generation) return
+              log.error('whatsapp pairing code request failed', error)
+            })
+        }
+      }
       void printQr(qr)
     }
 
     if (connection === 'open') {
       latestQr = null
+      latestPairingCode = null
       status = 'connected'
       startMeetingReminders(sock)
       log.info('WhatsApp connected')
@@ -114,6 +140,8 @@ export async function startWhatsApp(): Promise<void> {
     if (current !== generation) return
     void handleIncomingMessages(sock, event)
   })
+
+
 }
 
 function scheduleReconnect(): void {

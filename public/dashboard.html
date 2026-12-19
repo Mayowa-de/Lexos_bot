@@ -95,6 +95,7 @@
         <p id="presence" class="status">Enter the API key to load status.</p>
         <p id="hours" class="muted"></p>
         <p id="whatsapp" class="muted"></p>
+        <p id="pairing" class="muted" hidden></p>
         <button id="toggle" type="button" disabled>Mark away</button>
         <img id="qr" alt="WhatsApp login QR code" hidden />
       </section>
@@ -105,6 +106,7 @@
       const presenceEl = document.querySelector('#presence')
       const hoursEl = document.querySelector('#hours')
       const whatsappEl = document.querySelector('#whatsapp')
+      const pairingEl = document.querySelector('#pairing')
       const toggle = document.querySelector('#toggle')
       const qr = document.querySelector('#qr')
       let latest = null
@@ -148,6 +150,12 @@
             : status.whatsapp === 'waiting-for-qr'
               ? 'Scan the QR code with the business WhatsApp account.'
               : 'WhatsApp is disconnected. Watch the terminal if it does not reconnect.'
+          if (status.pairingCode) {
+            pairingEl.textContent = `Pairing code: ${status.pairingCode}`
+            pairingEl.hidden = false
+          } else {
+            pairingEl.hidden = true
+          }
           toggle.disabled = false
           toggle.textContent = status.away ? 'Turn away mode off' : 'Turn away mode on'
           if (status.hasQr) {
