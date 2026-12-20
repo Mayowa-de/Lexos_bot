@@ -1,4 +1,6 @@
 import { isJidBroadcast, isJidGroup, isJidStatusBroadcast, type WAMessage, type WASocket } from '@whiskeysockets/baileys'
+import { env } from '../config/env.js'
+import { formatMeetingTime } from '../domain/meeting.js'
 import { isAllMention } from '../domain/mentions.js'
 import { getMentionedJids, getMessageText, isRecentMessage } from '../domain/messageText.js'
 import { jidUser } from '../lib/phone.js'
@@ -18,24 +20,37 @@ export async function handleIncomingMessages(
   sock: WASocket,
   event: { messages: WAMessage[]; type: string },
 ): Promise<void> {
-  if (event.type !== 'notify') return
+  // 'notify' is a live message. 'append' includes messages WhatsApp queued while the bot was offline
+  // (Baileys marks those offline), plus copies of our own sends, which handleMessage skips.
+  if (event.type !== 'notify' && event.type !== 'append') return
+  const live = event.type === 'notify'
 
   for (const message of event.messages) {
     try {
-      await handleMessage(sock, message)
+      await handleMessage(sock, message, live)
     } catch (error) {
       log.error('failed to handle a message', error)
     }
   }
 }
 
-async function handleMessage(sock: WASocket, message: WAMessage): Promise<void> {
+async function handleMessage(sock: WASocket, message: WAMessage, live: boolean): Promise<void> {
   const id = message.key.id
   const remoteJid = message.key.remoteJid
   if (!id || !remoteJid || !message.message) return
+  if (message.key.fromMe && !live) return
   if (!remember(id)) return
-  if (!isRecentMessage(message.messageTimestamp, MAX_MESSAGE_AGE_SECONDS)) return
   if (isJidStatusBroadcast(remoteJid) || isJidBroadcast(remoteJid)) return
+
+  if (!live || !isRecentMessage(message.messageTimestamp, MAX_MESSAGE_AGE_SECONDS)) {
+    // Messages WhatsApp hands over after the bot was offline (e.g. Render waking up) get no replies,
+    // but an @all inside them is still worth telling the owner about.
+    if (!message.key.fromMe && isJidGroup(remoteJid) &&
+        isRecentMessage(message.messageTimestamp, env.mentionMaxAgeMinutes * 60)) {
+      await handleGroupMention(sock, message, remoteJid, !isRecentMessage(message.messageTimestamp, MAX_MESSAGE_AGE_SECONDS))
+    }
+    return
+  }
 
   if ((isJidGroup(remoteJid) || isPrivateChat(remoteJid)) && await handleMeetingCommands(sock, remoteJid, getMessageText(message.message))) return
   if (message.key.fromMe) return
@@ -59,7 +74,7 @@ async function handleMessage(sock: WASocket, message: WAMessage): Promise<void> 
   await sendAwayReply(sock, remoteJid)
 }
 
-async function handleGroupMention(sock: WASocket, message: WAMessage, groupJid: string): Promise<void> {
+async function handleGroupMention(sock: WASocket, message: WAMessage, groupJid: string, late = false): Promise<void> {
   const text = getMessageText(message.message)
   const mentionedJids = getMentionedJids(message.message)
   const group = await getGroupInfo(sock, groupJid)
@@ -72,12 +87,14 @@ async function handleGroupMention(sock: WASocket, message: WAMessage, groupJid: 
   if (!matched) return
 
   const sender = describeSender(message)
-  log.info('matched @all', { groupJid, sender: sender.number })
+  const sentAt = messageTimeMs(message)
+  log.info('matched @all', { groupJid, sender: sender.number, late })
   await notifyOwnerOfAllMention(sock, {
     groupName: group.name,
     senderName: sender.name,
     senderNumber: sender.number,
     text,
+    ...(late && sentAt ? { sentAtLabel: `${formatMeetingTime(sentAt, env.businessHours.timezone)} (delivered late)` } : {}),
   })
 }
 
@@ -88,6 +105,13 @@ function describeSender(message: WAMessage): { name: string; number: string } {
   const number = jidUser(phoneJid || key.participant || key.remoteJid)
   const name = message.pushName?.trim() || number || 'Someone'
   return { name, number }
+}
+
+function messageTimeMs(message: WAMessage): number | null {
+  const raw = message.messageTimestamp
+  if (raw == null) return null
+  const seconds = typeof raw === 'number' ? raw : Number(raw.toString())
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null
 }
 
 function isPrivateChat(jid: string): boolean {

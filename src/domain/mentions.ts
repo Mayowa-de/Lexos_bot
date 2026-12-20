@@ -40,11 +40,14 @@ export function formatOwnerAlert(input: {
   senderName: string
   senderNumber: string
   summary: string
+  /** Shown when the alert is late, for example after the bot was offline. */
+  sentAtLabel?: string
 }): string {
   return [
     '@all in a group',
     `Group: ${input.groupName}`,
     `From: ${input.senderName} (${input.senderNumber || 'unknown number'})`,
+    ...(input.sentAtLabel ? [`Sent: ${input.sentAtLabel}`] : []),
     `Summary: ${input.summary}`,
   ].join('\n')
 }

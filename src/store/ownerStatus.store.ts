@@ -1,30 +1,19 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import { env } from '../config/env.js'
+import { readDoc, writeDoc } from './docStore.js'
 
-type StatusFile = { away: boolean }
+type StatusDoc = { away: boolean }
 
-function statusPath(): string {
-  return path.resolve(env.dataDir, 'owner-status.json')
-}
+const NAME = 'owner-status'
 
 export async function readAway(): Promise<boolean> {
-  try {
-    const raw = await fs.readFile(statusPath(), 'utf8')
-    const parsed = JSON.parse(raw) as Partial<StatusFile>
-    if (typeof parsed.away !== 'boolean') {
-      throw new Error('data/owner-status.json must look like { "away": true }.')
-    }
-    return parsed.away
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
-    throw error
+  const value = (await readDoc(NAME)) as Partial<StatusDoc> | undefined
+  if (value === undefined) return false
+  if (typeof value?.away !== 'boolean') {
+    throw new Error('Saved owner status must look like { "away": true }.')
   }
+  return value.away
 }
 
 export async function writeAway(away: boolean): Promise<void> {
-  const file = statusPath()
-  await fs.mkdir(path.dirname(file), { recursive: true })
-  const body: StatusFile = { away }
-  await fs.writeFile(file, `${JSON.stringify(body, null, 2)}\n`, 'utf8')
+  const body: StatusDoc = { away }
+  await writeDoc(NAME, body)
 }
