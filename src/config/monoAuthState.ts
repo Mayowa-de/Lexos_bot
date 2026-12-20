@@ -45,10 +45,10 @@ export async function useMongoAuthState(
 
   const write = async (name: string, data: unknown): Promise<void> => {
     await col.replaceOne(
-      { _id: id(name) },
-      { _id: id(name), session, value: JSON.stringify(data, BufferJSON.replacer) },
-      { upsert: true },
-    )
+  { _id: id(name) },
+  { session, value: JSON.stringify(data, BufferJSON.replacer) },
+  { upsert: true },
+)
   }
 
   const remove = async (name: string): Promise<void> => {
