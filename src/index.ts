@@ -7,6 +7,11 @@ import { startWhatsApp, stopWhatsApp } from './whatsapp/connection.js'
 
 const log = createLogger('boot')
 
+// Baileys runs background tasks (retry requests, key fetches) that can reject with errors nobody
+// catches. Node would exit on those and Render would restart the bot, which replays old messages.
+process.on('unhandledRejection', (reason) => log.error('unhandled rejection (bot kept running)', reason))
+process.on('uncaughtException', (error) => log.error('uncaught exception (bot kept running)', error))
+
 const app = createApp()
 const server = app.listen(env.port, () => {
   const lines = [

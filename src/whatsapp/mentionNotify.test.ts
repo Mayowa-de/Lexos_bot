@@ -3,6 +3,7 @@ import test from 'node:test'
 import type { WASocket } from '@whiskeysockets/baileys'
 
 process.env.API_KEY = 'test-api-key'
+process.env.MONGODB_URI = '' // never use the real database in a test
 process.env.OWNER_PHONE = '2348000000001'
 delete process.env.ALERT_PHONE
 delete process.env.NTFY_TOPIC

@@ -8,6 +8,7 @@ import type { WASocket } from '@whiskeysockets/baileys'
 test('meeting commands and reminder persistence', { timeout: 5000 }, async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'lexos-meeting-test-'))
   process.env.DATA_DIR = directory
+  process.env.MONGODB_URI = '' // never use the real database in a test
   const service = await import('./meeting.service.js')
   const { handleMeetingCommands } = await import('../whatsapp/meetingCommands.js')
   const sent: { chat: string; text: string }[] = []

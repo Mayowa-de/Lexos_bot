@@ -8,7 +8,7 @@ const log = createLogger('auto-reply')
 export async function sendAwayReply(sock: WASocket, remoteJid: string): Promise<void> {
   const windowMs = env.cooldownMinutes * 60_000
   if (isCoolingDown(remoteJid, windowMs)) {
-    log.debug('skipped away reply during cooldown', { remoteJid })
+    log.info('no away reply: this contact already got one recently (cooldown)', { remoteJid })
     return
   }
 

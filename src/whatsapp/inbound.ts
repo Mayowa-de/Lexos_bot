@@ -37,7 +37,17 @@ export async function handleIncomingMessages(
 async function handleMessage(sock: WASocket, message: WAMessage, live: boolean): Promise<void> {
   const id = message.key.id
   const remoteJid = message.key.remoteJid
-  if (!id || !remoteJid || !message.message) return
+  if (!id || !remoteJid) return
+  if (!message.message) {
+    // WhatsApp delivered something the bot could not decrypt. Without this line the message vanishes silently.
+    if (!isJidStatusBroadcast(remoteJid) && !isJidBroadcast(remoteJid)) {
+      log.warn('ignored a message with no readable content (usually a decryption failure)', {
+        remoteJid,
+        fromMe: message.key.fromMe,
+      })
+    }
+    return
+  }
   if (message.key.fromMe && !live) return
   if (!remember(id)) return
   if (isJidStatusBroadcast(remoteJid) || isJidBroadcast(remoteJid)) return
@@ -48,6 +58,9 @@ async function handleMessage(sock: WASocket, message: WAMessage, live: boolean):
     if (!message.key.fromMe && isJidGroup(remoteJid) &&
         isRecentMessage(message.messageTimestamp, env.mentionMaxAgeMinutes * 60)) {
       await handleGroupMention(sock, message, remoteJid, !isRecentMessage(message.messageTimestamp, MAX_MESSAGE_AGE_SECONDS))
+    }
+    if (isPrivateChat(remoteJid) && !message.key.fromMe) {
+      log.info('no away reply: the message was delivered late or while the bot was offline', { remoteJid, live })
     }
     return
   }
@@ -66,7 +79,7 @@ async function handleMessage(sock: WASocket, message: WAMessage, live: boolean):
 
   const availability = await getAvailability()
   if (availability.available) {
-    log.debug('owner is available, no away reply', { remoteJid })
+    log.info('no away reply: owner counts as available (away mode is off and it is inside business hours)', { remoteJid })
     return
   }
 

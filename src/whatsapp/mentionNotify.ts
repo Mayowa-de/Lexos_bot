@@ -1,4 +1,4 @@
-import type { WASocket } from '@whiskeysockets/baileys'
+import { jidNormalizedUser, type WASocket } from '@whiskeysockets/baileys'
 import { env } from '../config/env.js'
 import { formatOwnerAlert, summarizeAllMention } from '../domain/mentions.js'
 import { createLogger } from '../lib/logger.js'
@@ -43,7 +43,10 @@ export async function notifyOwnerOfAllMention(
     run: () => channel.send({ title: `@all in ${input.groupName}`, body: text.split('\n').slice(1).join('\n') }),
   }))
   if (!selfChat || deliveries.length === 0) {
-    deliveries.push({ name: 'whatsapp', run: () => sock.sendMessage(toUserJid(target), { text }) })
+    deliveries.push({
+      name: 'whatsapp',
+      run: async () => sock.sendMessage(await resolveAlertJid(sock, target, selfChat), { text }),
+    })
   }
   if (selfChat && deliveries.length === 1 && !warnedAboutSelfChat) {
     warnedAboutSelfChat = true
@@ -68,4 +71,21 @@ export async function notifyOwnerOfAllMention(
 function isLinkedNumber(sock: WASocket, phone: string): boolean {
   const linked = jidUser(sock.user?.id)
   return linked !== '' && linked === phone
+}
+
+/**
+ * Asks WhatsApp which JID to use instead of guessing number@s.whatsapp.net. A wrong guess makes
+ * WhatsApp answer bad-request while the bot fetches encryption keys. Messages to the bot's own
+ * number go straight to its own JID.
+ */
+async function resolveAlertJid(sock: WASocket, phone: string, selfChat: boolean): Promise<string> {
+  if (selfChat && sock.user?.id) return jidNormalizedUser(sock.user.id)
+  const fallback = toUserJid(phone)
+  try {
+    const found = typeof sock.onWhatsApp === 'function' ? (await sock.onWhatsApp(fallback))?.[0] : undefined
+    return found?.exists ? found.jid : fallback
+  } catch (error) {
+    log.warn('could not look up the alert number, using the plain phone JID', error instanceof Error ? error.message : error)
+    return fallback
+  }
 }
